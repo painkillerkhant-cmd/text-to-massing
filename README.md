@@ -1,2 +1,80 @@
-# text-to-massing
-("AI-powered 3D massing generator from text – uses Groq for parameter extraction and Three.js for rendering.")
+# Text to Massing
+
+AI-powered 3D massing generator from text.
+
+Type a building idea in plain language, extract massing parameters (width, depth, height, floors, shape, color), and preview a simple 3D massing model in the browser with Three.js.
+
+## Features
+
+- **Text-to-parameters**: Converts a prompt into massing parameters.
+- **Groq-powered extraction (optional)**: Uses Groq chat completions for better parameter extraction when you provide your own API key.
+- **Local fallback parser**: Works without an API key using simple rule-based parsing.
+- **3D preview**: Renders an interactive massing model with Three.js.
+- **Lightweight**: Static HTML/CSS/JS project — no build step required.
+
+## Demo (Local)
+
+Open `index.html` in a browser, or run a small local server:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then visit `http://localhost:8000`.
+
+## How It Works
+
+1. You enter a prompt, e.g.:
+   > "A modern 8-floor office tower, 30m wide, 20m deep, light blue glass."
+2. The app extracts parameters:
+   - `width`, `depth`, `height`
+   - `floors`
+   - `shape` (`box` / `cylinder`)
+   - `color`
+3. Three.js renders a simple massing model you can rotate/zoom.
+
+## Groq API (Optional)
+
+This project can call Groq's OpenAI-compatible API from the browser **only if you provide your own key**.
+
+- Get a key from Groq.
+- Paste it into the **Groq API Key** field in the app.
+- The key is used only for the request from your browser; do not commit API keys to GitHub.
+
+> Security note: For production use, proxy API requests through a backend server. Do not expose private keys in client-side apps.
+
+## Project Structure
+
+```text
+.
+├── index.html      # App UI
+├── styles.css      # Styling
+├── app.js          # Text parsing + Groq extraction + Three.js rendering
+├── .gitignore
+├── LICENSE
+└── README.md
+```
+
+## Example Prompts
+
+- `A 12 floor residential tower, 24m wide and 18m deep, warm white`
+- `Modern cylindrical hotel, 40 meters tall, 20m diameter, teal`
+- `Small retail box, 3 floors, 15m by 12m, gray`
+
+## Tech Stack
+
+- HTML / CSS / JavaScript
+- [Three.js](https://threejs.org/) (CDN)
+- [Groq API](https://groq.com/) (optional)
+
+## Roadmap
+
+- [ ] Better prompt parsing and validation
+- [ ] Multiple massing blocks
+- [ ] Export model/screenshot
+- [ ] Backend proxy for API calls
+- [ ] Save/load presets
+
+## License
+
+MIT
