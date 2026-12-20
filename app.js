@@ -7,6 +7,7 @@ const promptEl = el('prompt');
 const modelEl = el('model');
 const statusEl = el('status');
 const viewer = el('viewer');
+const viewerStats = el('viewerStats');
 
 const fields = {
   width: el('width'),
@@ -230,6 +231,7 @@ function renderBlocks() {
   // frame camera on the whole stack
   const totalH = Math.max(baseY, 1);
   const maxDim = Math.max(maxW, maxD, totalH);
+  viewerStats.textContent = `${blocks.length} block${blocks.length > 1 ? 's' : ''} · ${Math.round(totalH)} m tall`;
 
   // keep the ground plane and grid under large models
   const scale = Math.max(1, maxDim / 100);

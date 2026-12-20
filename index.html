@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Text to Massing</title>
     <meta name="description" content="AI-powered 3D massing generator from text using Groq and Three.js." />
+    <meta name="theme-color" content="#070b14" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -21,13 +22,27 @@
   </head>
   <body>
     <div class="bg"></div>
+
     <header class="header">
-      <div>
-        <p class="eyebrow">AI + Three.js</p>
-        <h1>Text to Massing</h1>
-        <p class="sub">Turn a building idea into a simple 3D massing model.</p>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M12 2.5 21 7.5v9l-9 5-9-5v-9l9-5Z" />
+            <path d="M12 12.5 21 7.5M12 12.5 3 7.5M12 12.5v9" />
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">AI + Three.js</p>
+          <h1>Text to Massing</h1>
+          <p class="sub">Turn a building idea into a simple 3D massing model.</p>
+        </div>
       </div>
-      <a class="gh" href="https://github.com/painkillerkhant-cmd/text-to-massing" target="_blank" rel="noreferrer">GitHub</a>
+      <a class="gh" href="https://github.com/painkillerkhant-cmd/text-to-massing" target="_blank" rel="noreferrer">
+        GitHub
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 17 17 7M9 7h8v8" />
+        </svg>
+      </a>
     </header>
 
     <main class="layout">
@@ -35,15 +50,13 @@
         <label class="label" for="prompt">Building prompt</label>
         <textarea id="prompt" rows="5" placeholder="e.g. A modern 10-floor office tower, 28m wide, 20m deep, light blue glass"></textarea>
 
-        <div class="row">
-          <div class="field small">
-            <label class="label" for="model">Groq model (used when the server has a key)</label>
-            <select id="model">
-              <option value="openai/gpt-oss-20b">openai/gpt-oss-20b</option>
-              <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
-              <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b</option>
-            </select>
-          </div>
+        <div class="field">
+          <label class="label" for="model">Groq model <span class="hint-inline">(used when the server has a key)</span></label>
+          <select id="model">
+            <option value="openai/gpt-oss-20b">openai/gpt-oss-20b</option>
+            <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+            <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b</option>
+          </select>
         </div>
 
         <div class="actions">
@@ -53,7 +66,7 @@
           <button id="exportBtn" class="btn">Export PNG</button>
         </div>
 
-        <p id="status" class="status">Ready. Local parser will be used if no Groq key is provided.</p>
+        <p id="status" class="status" role="status" aria-live="polite">Ready. Groq extraction is used when the server has a key.</p>
 
         <div class="params">
           <div class="params-head">
@@ -98,12 +111,13 @@
         <div class="legend">
           <span><i class="dot"></i> Massing</span>
           <span><i class="dot ground"></i> Ground</span>
+          <span id="viewerStats" class="stats"></span>
         </div>
       </section>
     </main>
 
     <footer class="footer">
-      <span>Built with Three.js. Groq is optional.</span>
+      <span>Built with Three.js · Groq optional</span>
       <span class="muted">API key stays on the server.</span>
     </footer>
 
