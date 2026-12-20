@@ -63,7 +63,9 @@
           <button id="generateBtn" class="btn primary">Generate massing</button>
           <button id="exampleBtn" class="btn">Use example</button>
           <button id="resetBtn" class="btn">Reset view</button>
+          <button id="shareBtn" class="btn">Share link</button>
           <button id="exportBtn" class="btn">Export PNG</button>
+          <button id="exportModelBtn" class="btn">Export GLB</button>
         </div>
 
         <p id="status" class="status" role="status" aria-live="polite">Ready. Groq extraction is used when the server has a key.</p>
@@ -75,6 +77,8 @@
           </div>
           <div class="blocks-bar">
             <select id="blockSelect" aria-label="Massing block"></select>
+            <button id="moveUpBtn" class="btn" aria-label="Move block earlier in the stack">↑</button>
+            <button id="moveDownBtn" class="btn" aria-label="Move block later in the stack">↓</button>
             <button id="addBlockBtn" class="btn">Add block</button>
             <button id="removeBlockBtn" class="btn">Remove</button>
           </div>

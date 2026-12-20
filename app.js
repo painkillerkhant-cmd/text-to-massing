@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { DEFAULTS, clamp, toNum, normalizeColor, parsePromptLocal, validateParams } from './params.js';
 
 const el = (id) => document.getElementById(id);
@@ -30,6 +31,8 @@ function syncBlockSelect() {
   ).join('');
   blockSelect.value = String(selectedBlock);
   el('removeBlockBtn').disabled = blocks.length === 1;
+  el('moveUpBtn').disabled = selectedBlock === 0;
+  el('moveDownBtn').disabled = selectedBlock === blocks.length - 1;
 }
 
 function setStatus(msg, kind = '') {
@@ -278,6 +281,7 @@ function renderBlocks() {
     scene.fog.far = dist * 3.5;
   }
   controls.update();
+  autoSaveBlocks();
 }
 
 function animate() {
@@ -307,7 +311,8 @@ async function handleGenerate() {
     } catch (err) {
       console.warn('Groq failed, falling back to local parser:', err);
       params = parsePromptLocal(text);
-      source = 'local fallback (Groq request failed)';
+      // a 404 means no /api/groq proxy here (e.g. static hosting) - not a real failure
+      source = /Groq API error 404/.test(err.message || '') ? 'local parser' : 'local fallback (Groq request failed)';
     }
     blocks[selectedBlock] = params;
     writeParams(params);
@@ -361,6 +366,61 @@ function handleRemoveBlock() {
   syncBlockSelect();
   renderBlocks();
   setStatus(`Block removed. Editing block ${selectedBlock + 1} of ${blocks.length}.`);
+}
+
+function handleMoveBlock(delta) {
+  const to = selectedBlock + delta;
+  if (to < 0 || to >= blocks.length) return;
+  [blocks[selectedBlock], blocks[to]] = [blocks[to], blocks[selectedBlock]];
+  selectedBlock = to;
+  syncBlockSelect();
+  renderBlocks();
+  setStatus(`Block moved to position ${selectedBlock + 1} of ${blocks.length} (bottom to top).`);
+}
+
+// ---------- Blocks persistence / sharing ----------
+const BLOCKS_KEY = 't2m-blocks';
+
+function encodeBlocks(list) {
+  return btoa(JSON.stringify(list.map(sanitizeBlock)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBlocks(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(atob(b64));
+}
+
+function autoSaveBlocks() {
+  try { localStorage.setItem(BLOCKS_KEY, JSON.stringify(blocks)); } catch { /* storage unavailable */ }
+}
+
+// URL hash wins over the last session, so shared links open exactly as sent.
+function restoreBlocks() {
+  const m = location.hash.match(/^#b=(.+)$/);
+  if (m) {
+    try {
+      const list = decodeBlocks(m[1]);
+      if (Array.isArray(list) && list.length) { blocks = list.map(sanitizeBlock); return 'link'; }
+    } catch { /* fall through */ }
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(BLOCKS_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length) { blocks = saved.map(sanitizeBlock); return 'session'; }
+  } catch { /* fall through */ }
+  return null;
+}
+
+async function handleShare() {
+  const hash = `#b=${encodeBlocks(blocks)}`;
+  const url = `${location.origin}${location.pathname}${hash}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    setStatus('Share link copied to clipboard.', 'ok');
+  } catch {
+    history.replaceState(null, '', hash);
+    setStatus('Clipboard unavailable - the share link is now in the address bar.');
+  }
 }
 
 // ---------- Presets ----------
@@ -459,6 +519,32 @@ function handleExport() {
   setStatus('Screenshot exported as massing.png.');
 }
 
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function handleExportModel() {
+  el('exportModelBtn').disabled = true;
+  try {
+    const exporter = new GLTFExporter();
+    const glb = await new Promise((resolve, reject) =>
+      exporter.parse(massingGroup, resolve, reject, { binary: true })
+    );
+    downloadBlob(new Blob([glb], { type: 'model/gltf-binary' }), 'massing.glb');
+    setStatus('3D model exported as massing.glb.');
+  } catch (err) {
+    console.error(err);
+    setStatus(`Model export failed: ${err.message || err}`, 'warn');
+  } finally {
+    el('exportModelBtn').disabled = false;
+  }
+}
+
 el('generateBtn').addEventListener('click', handleGenerate);
 el('applyBtn').addEventListener('click', handleApply);
 el('exampleBtn').addEventListener('click', loadExample);
@@ -467,6 +553,10 @@ el('exportBtn').addEventListener('click', handleExport);
 blockSelect.addEventListener('change', handleBlockSelect);
 el('addBlockBtn').addEventListener('click', handleAddBlock);
 el('removeBlockBtn').addEventListener('click', handleRemoveBlock);
+el('moveUpBtn').addEventListener('click', () => handleMoveBlock(-1));
+el('moveDownBtn').addEventListener('click', () => handleMoveBlock(1));
+el('shareBtn').addEventListener('click', handleShare);
+el('exportModelBtn').addEventListener('click', handleExportModel);
 el('savePresetBtn').addEventListener('click', handleSavePreset);
 el('loadPresetBtn').addEventListener('click', handleLoadPreset);
 el('deletePresetBtn').addEventListener('click', handleDeletePreset);
@@ -478,8 +568,16 @@ promptEl.addEventListener('keydown', (e) => {
   }
 });
 
+const restored = restoreBlocks();
 initScene();
-loadExample();
+if (restored) {
+  writeParams(currentBlock());
+  setStatus(restored === 'link'
+    ? 'Massing restored from the shared link.'
+    : 'Last session restored. Use example to start fresh.');
+} else {
+  loadExample();
+}
 syncBlockSelect();
 loadPresetsFromStorage();
 syncPresetSelect();

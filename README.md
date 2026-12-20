@@ -2,6 +2,8 @@
 
 AI-powered 3D massing generator from text.
 
+**Live demo:** https://painkillerkhant-cmd.github.io/text-to-massing/ (static - uses the local parser; Groq extraction needs the local server)
+
 ![Text to Massing UI](docs/screenshot.png)
 
 Turn a building idea into massing parameters and an interactive Three.js preview - no build step, no dependencies.
@@ -17,7 +19,10 @@ Turn a building idea into massing parameters and an interactive Three.js preview
 - **Groq-powered extraction (optional)**: Better parameter extraction through Groq, proxied by the small Node server so the API key never reaches the browser.
 - **Local fallback parser**: Works without an API key using rule-based parsing (meters/feet, `24m x 18m` footprints, `24-30m` ranges, per-floor heights).
 - **Multiple massing blocks**: Stack several volumes (e.g. podium + tower), each with its own size, floors, shape and color.
+- **Reorder blocks**: Move blocks up or down in the stack.
+- **Share links & auto-save**: The current setup is auto-saved in your browser, and Share link copies a URL that restores it exactly.
 - **PNG export**: Save the 3D preview as an image.
+- **GLB export**: Download the massing as a binary glTF model.
 - **Presets**: Save and load whole parameter sets in your browser (localStorage).
 - **Validation warnings**: Flags implausible combinations, e.g. floor heights below 2.4m.
 - **3D preview**: Interactive orbit/zoom model rendered with Three.js.
