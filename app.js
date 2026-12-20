@@ -1,5 +1,6 @@
 import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import { DEFAULTS, clamp, toNum, normalizeColor, parsePromptLocal, validateParams } from './params.js';
 
 const el = (id) => document.getElementById(id);
 const promptEl = el('prompt');
@@ -17,36 +18,9 @@ const fields = {
   color: el('color'),
 };
 
-const DEFAULTS = { width: 24, depth: 18, height: 36, floors: 10, shape: 'box', color: '#8ecae6' };
-
 function setStatus(msg, kind = '') {
   statusEl.textContent = msg;
   statusEl.className = 'status' + (kind ? ' ' + kind : '');
-}
-
-function clamp(n, min, max) { return Math.min(max, Math.max(min, n)); }
-function toNum(v, fallback) {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function normalizeColor(input, fallback = DEFAULTS.color) {
-  if (!input) return fallback;
-  const s = String(input).trim().toLowerCase();
-  const named = {
-    red: '#ef4444', blue: '#60a5fa', lightblue: '#8ecae6', 'light blue': '#8ecae6',
-    teal: '#2dd4bf', green: '#4ade80', gray: '#9ca3af', grey: '#9ca3af',
-    white: '#e5e7eb', 'warm white': '#f5e7c8', black: '#374151', orange: '#fb923c',
-    yellow: '#facc15', purple: '#a78bfa', pink: '#f472b6', beige: '#e7d8b1', brown: '#a16207'
-  };
-  if (named[s]) return named[s];
-  if (/^#[0-9a-f]{6}$/i.test(s)) return s;
-  if (/^#[0-9a-f]{3}$/i.test(s)) return s;
-  // try to find named color inside text
-  for (const [k, v] of Object.entries(named)) {
-    if (s.includes(k)) return v;
-  }
-  return fallback;
 }
 
 function readParams() {
@@ -67,44 +41,6 @@ function writeParams(p) {
   fields.floors.value = Math.round(p.floors);
   fields.shape.value = p.shape;
   fields.color.value = p.color;
-}
-
-function parsePromptLocal(text) {
-  const t = (text || '').toLowerCase();
-  const p = { ...DEFAULTS };
-
-  const floorMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:floors?|storeys?|stories?)/);
-  if (floorMatch) p.floors = clamp(toNum(floorMatch[1], p.floors), 1, 300);
-
-  const heightMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:m|meter|meters|metres?)\s*(?:tall|high|height)/) || t.match(/height\s*(?:of)?\s*(\d+(?:\.\d+)?)/);
-  if (heightMatch) p.height = clamp(toNum(heightMatch[1], p.height), 3, 1000);
-
-  const widthMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:m|meter|meters|metres?)\s*wide/) || t.match(/width\s*(?:of)?\s*(\d+(?:\.\d+)?)/);
-  if (widthMatch) p.width = clamp(toNum(widthMatch[1], p.width), 1, 500);
-
-  const depthMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:m|meter|meters|metres?)\s*deep/) || t.match(/depth\s*(?:of)?\s*(\d+(?:\.\d+)?)/);
-  if (depthMatch) p.depth = clamp(toNum(depthMatch[1], p.depth), 1, 500);
-
-  const byMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:m)?\s*(?:x|by)\s*(\d+(?:\.\d+)?)\s*(?:m)?/);
-  if (byMatch && !widthMatch) p.width = clamp(toNum(byMatch[1], p.width), 1, 500);
-  if (byMatch && !depthMatch) p.depth = clamp(toNum(byMatch[2], p.depth), 1, 500);
-
-  const diaMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:m|meter|meters|metres?)\s*(?:diameter|dia)/);
-  if (diaMatch) {
-    const d = clamp(toNum(diaMatch[1], 20), 1, 500);
-    p.width = d; p.depth = d; p.shape = 'cylinder';
-  }
-
-  if (/(cylinder|cylindrical|round|circular|tower\s*circle)/.test(t)) p.shape = 'cylinder';
-  if (/(box|rectangular|square|podium)/.test(t)) p.shape = 'box';
-
-  // if floors given but no height, estimate 3.2m/floor
-  if (floorMatch && !heightMatch) p.height = clamp(p.floors * 3.2, 3, 1000);
-  // if height given but no floors, estimate
-  if (heightMatch && !floorMatch) p.floors = Math.max(1, Math.round(p.height / 3.2));
-
-  p.color = normalizeColor(text, DEFAULTS.color);
-  return p;
 }
 
 async function parsePromptWithGroq(text, apiKey, model) {
@@ -314,7 +250,9 @@ async function handleGenerate() {
     }
     writeParams(params);
     renderMassing(params);
-    setStatus(`Massing generated using ${source}.`, 'ok');
+    const warnings = validateParams(params);
+    if (warnings.length) setStatus(`Massing generated using ${source}. Warnings: ${warnings.join(' ')}`, 'warn');
+    else setStatus(`Massing generated using ${source}.`, 'ok');
   } catch (err) {
     console.error(err);
     setStatus(`Error: ${err.message || err}`, 'warn');
@@ -325,9 +263,11 @@ async function handleGenerate() {
 
 function handleApply() {
   const params = readParams();
-  writeParams(params);
+  writeParams(params); // reflect clamping in the inputs
   renderMassing(params);
-  setStatus('Parameters applied.', 'ok');
+  const warnings = validateParams(params);
+  if (warnings.length) setStatus(`Parameters applied. Warnings: ${warnings.join(' ')}`, 'warn');
+  else setStatus('Parameters applied.', 'ok');
 }
 
 function loadExample() {

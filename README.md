@@ -8,7 +8,8 @@ Type a building idea in plain language, extract massing parameters (width, depth
 
 - **Text-to-parameters**: Converts a prompt into massing parameters.
 - **Groq-powered extraction (optional)**: Uses Groq chat completions for better parameter extraction when you provide your own API key.
-- **Local fallback parser**: Works without an API key using simple rule-based parsing.
+- **Local fallback parser**: Works without an API key using simple rule-based parsing (supports meters/feet, `24m x 18m` footprints, `24-30m` ranges and per-floor heights).
+- **Validation warnings**: Flags implausible combinations, e.g. floor heights below 2.4m.
 - **3D preview**: Renders an interactive massing model with Three.js.
 - **Lightweight**: Static HTML/CSS/JS project — no build step required.
 
@@ -49,10 +50,18 @@ This project can call Groq's OpenAI-compatible API from the browser **only if yo
 .
 ├── index.html      # App UI
 ├── styles.css      # Styling
-├── app.js          # Text parsing + Groq extraction + Three.js rendering
+├── app.js          # UI wiring + Three.js rendering
+├── params.js       # Prompt parsing, validation (no DOM)
+├── params.test.mjs # Node tests for params.js
 ├── .gitignore
 ├── LICENSE
 └── README.md
+```
+
+## Tests
+
+```bash
+node params.test.mjs
 ```
 
 ## Example Prompts
@@ -69,7 +78,7 @@ This project can call Groq's OpenAI-compatible API from the browser **only if yo
 
 ## Roadmap
 
-- [ ] Better prompt parsing and validation
+- [x] Better prompt parsing and validation
 - [ ] Multiple massing blocks
 - [ ] Export model/screenshot
 - [ ] Backend proxy for API calls
