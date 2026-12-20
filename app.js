@@ -95,7 +95,7 @@ async function parsePromptWithGroq(text, apiKey, model) {
 }
 
 // ---------- Three.js ----------
-let renderer, scene, camera, controls, massingGroup, ground;
+let renderer, scene, camera, controls, massingGroup, ground, grid;
 
 function initScene() {
   scene = new THREE.Scene();
@@ -104,7 +104,7 @@ function initScene() {
   camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
   camera.position.set(55, 45, 55);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   viewer.innerHTML = '';
   viewer.appendChild(renderer.domElement);
@@ -122,7 +122,7 @@ function initScene() {
   fill.position.set(-40, 20, -20);
   scene.add(fill);
 
-  const grid = new THREE.GridHelper(200, 40, 0x334155, 0x1f2937);
+  grid = new THREE.GridHelper(200, 40, 0x334155, 0x1f2937);
   grid.position.y = 0;
   scene.add(grid);
 
@@ -233,6 +233,12 @@ function renderBlocks() {
   // frame camera on the whole stack
   const totalH = Math.max(baseY, 1);
   const maxDim = Math.max(maxW, maxD, totalH);
+
+  // keep the ground plane and grid under large models
+  const scale = Math.max(1, maxDim / 100);
+  grid.scale.setScalar(scale);
+  ground.scale.setScalar(scale);
+
   controls.target.set(0, totalH * 0.45, 0);
   camera.position.set(maxDim * 1.15, Math.max(25, totalH * 0.8), maxDim * 1.15);
   if (scene.fog) {
@@ -333,6 +339,62 @@ function handleRemoveBlock() {
   setStatus(`Block removed. Editing block ${selectedBlock + 1} of ${blocks.length}.`);
 }
 
+// ---------- Presets ----------
+const PRESETS_KEY = 't2m-presets';
+const presetName = el('presetName');
+const presetSelect = el('presetSelect');
+let presets = [];
+
+function loadPresetsFromStorage() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]');
+    presets = Array.isArray(raw) ? raw : [];
+  } catch {
+    presets = [];
+  }
+}
+
+function persistPresets() {
+  localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+}
+
+function syncPresetSelect() {
+  presetSelect.replaceChildren(...(presets.length
+    ? presets.map((p, i) => new Option(p.name, String(i)))
+    : [new Option('No presets', '')]));
+}
+
+function handleSavePreset() {
+  const name = presetName.value.trim() || `Preset ${presets.length + 1}`;
+  presets.push({ name, blocks: blocks.map(b => ({ ...b })) });
+  persistPresets();
+  syncPresetSelect();
+  presetSelect.value = String(presets.length - 1);
+  presetName.value = '';
+  setStatus(`Preset "${name}" saved (${blocks.length} block${blocks.length > 1 ? 's' : ''}).`);
+}
+
+function handleLoadPreset() {
+  const preset = presets[Number(presetSelect.value)];
+  if (!preset) { setStatus('No preset selected.', 'warn'); return; }
+  blocks = preset.blocks.map(b => ({ ...DEFAULTS, ...b }));
+  selectedBlock = 0;
+  writeParams(currentBlock());
+  syncBlockSelect();
+  renderBlocks();
+  setStatus(`Preset "${preset.name}" loaded (${blocks.length} block${blocks.length > 1 ? 's' : ''}).`);
+}
+
+function handleDeletePreset() {
+  const i = Number(presetSelect.value);
+  const preset = presets[i];
+  if (!preset) { setStatus('No preset selected.', 'warn'); return; }
+  presets.splice(i, 1);
+  persistPresets();
+  syncPresetSelect();
+  setStatus(`Preset "${preset.name}" deleted.`);
+}
+
 function loadExample() {
   promptEl.value = 'A modern 10-floor office tower, 28m wide, 20m deep, light blue glass.';
   writeParams(currentBlock());
@@ -344,14 +406,38 @@ function resetView() {
   setStatus('View reset.');
 }
 
+function handleExport() {
+  renderer.render(scene, camera); // make sure the buffer has the latest frame
+  // composite over the viewer's dark background so the PNG is not transparent
+  const src = renderer.domElement;
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(src, 0, 0);
+  const a = document.createElement('a');
+  a.href = out.toDataURL('image/png');
+  a.download = 'massing.png';
+  a.click();
+  setStatus('Screenshot exported as massing.png.');
+}
+
 el('generateBtn').addEventListener('click', handleGenerate);
 el('applyBtn').addEventListener('click', handleApply);
 el('exampleBtn').addEventListener('click', loadExample);
 el('resetBtn').addEventListener('click', resetView);
+el('exportBtn').addEventListener('click', handleExport);
 blockSelect.addEventListener('change', handleBlockSelect);
 el('addBlockBtn').addEventListener('click', handleAddBlock);
 el('removeBlockBtn').addEventListener('click', handleRemoveBlock);
+el('savePresetBtn').addEventListener('click', handleSavePreset);
+el('loadPresetBtn').addEventListener('click', handleLoadPreset);
+el('deletePresetBtn').addEventListener('click', handleDeletePreset);
 
 initScene();
 loadExample();
 syncBlockSelect();
+loadPresetsFromStorage();
+syncPresetSelect();

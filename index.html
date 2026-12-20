@@ -54,6 +54,7 @@
           <button id="generateBtn" class="btn primary">Generate massing</button>
           <button id="exampleBtn" class="btn">Use example</button>
           <button id="resetBtn" class="btn">Reset view</button>
+          <button id="exportBtn" class="btn">Export PNG</button>
         </div>
 
         <p id="status" class="status">Ready. Local parser will be used if no Groq key is provided.</p>
@@ -69,10 +70,10 @@
             <button id="removeBlockBtn" class="btn">Remove</button>
           </div>
           <div class="grid">
-            <label>Width (m)<input id="width" type="number" min="1" step="1" value="24" /></label>
-            <label>Depth (m)<input id="depth" type="number" min="1" step="1" value="18" /></label>
-            <label>Height (m)<input id="height" type="number" min="1" step="1" value="36" /></label>
-            <label>Floors<input id="floors" type="number" min="1" step="1" value="10" /></label>
+            <label>Width (m)<input id="width" type="number" min="1" max="500" step="1" value="24" /></label>
+            <label>Depth (m)<input id="depth" type="number" min="1" max="500" step="1" value="18" /></label>
+            <label>Height (m)<input id="height" type="number" min="1" max="1000" step="1" value="36" /></label>
+            <label>Floors<input id="floors" type="number" min="1" max="300" step="1" value="10" /></label>
             <label>Shape
               <select id="shape">
                 <option value="box">Box</option>
@@ -82,6 +83,13 @@
             <label>Color<input id="color" type="text" value="#8ecae6" /></label>
           </div>
           <button id="applyBtn" class="btn secondary">Apply parameters</button>
+          <div class="presets-bar">
+            <input id="presetName" type="text" placeholder="Preset name" />
+            <select id="presetSelect" aria-label="Saved presets"></select>
+            <button id="savePresetBtn" class="btn">Save</button>
+            <button id="loadPresetBtn" class="btn">Load</button>
+            <button id="deletePresetBtn" class="btn">Delete</button>
+          </div>
         </div>
       </section>
 

@@ -67,6 +67,9 @@ textarea:focus, input:focus, select:focus { outline: 2px solid rgba(125,211,252,
   border-color: rgba(125,211,252,0.35);
 }
 .btn.secondary { margin-top: 14px; width: 100%; }
+.presets-bar { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.presets-bar input, .presets-bar select { flex: 1 1 140px; min-width: 0; }
+.presets-bar .btn { padding: 10px 12px; }
 .status { margin: 14px 0 0; font-size: 13px; color: var(--muted); min-height: 20px; }
 .status.ok { color: var(--ok); }
 .status.warn { color: var(--warn); }
