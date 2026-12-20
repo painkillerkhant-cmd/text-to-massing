@@ -7,7 +7,7 @@ Type a building idea in plain language, extract massing parameters (width, depth
 ## Features
 
 - **Text-to-parameters**: Converts a prompt into massing parameters.
-- **Groq-powered extraction (optional)**: Uses Groq chat completions for better parameter extraction when you provide your own API key.
+- **Groq-powered extraction (optional)**: Better parameter extraction through Groq, proxied by the small Node server so the API key never reaches the browser.
 - **Local fallback parser**: Works without an API key using simple rule-based parsing (supports meters/feet, `24m x 18m` footprints, `24-30m` ranges and per-floor heights).
 - **Multiple massing blocks**: Stack several volumes (e.g. podium + tower), each with its own size, floors, shape and color.
 - **PNG export**: Save the 3D preview as an image.
@@ -18,13 +18,21 @@ Type a building idea in plain language, extract massing parameters (width, depth
 
 ## Demo (Local)
 
-Open `index.html` in a browser, or run a small local server:
+Run the small Node server (also proxies Groq):
+
+```bash
+node server.mjs
+# with AI extraction:
+GROQ_API_KEY=gsk_... node server.mjs
+```
+
+Then visit `http://localhost:8000`.
+
+Or, for the local parser only, any static server works:
 
 ```bash
 python3 -m http.server 8000
 ```
-
-Then visit `http://localhost:8000`.
 
 ## How It Works
 
@@ -39,13 +47,13 @@ Then visit `http://localhost:8000`.
 
 ## Groq API (Optional)
 
-This project can call Groq's OpenAI-compatible API from the browser **only if you provide your own key**.
+The Node server (`server.mjs`) proxies Groq: the browser calls `/api/groq` and the server adds your key.
 
 - Get a key from Groq.
-- Paste it into the **Groq API Key** field in the app.
-- The key is used only for the request from your browser; do not commit API keys to GitHub.
+- Start the server with `GROQ_API_KEY=gsk_... node server.mjs`.
+- The key stays on the server and is never sent to the browser.
 
-> Security note: For production use, proxy API requests through a backend server. Do not expose private keys in client-side apps.
+If the key is missing or the request fails, the app falls back to the local parser.
 
 ## Project Structure
 
@@ -56,6 +64,7 @@ This project can call Groq's OpenAI-compatible API from the browser **only if yo
 ├── app.js          # UI wiring + Three.js rendering
 ├── params.js       # Prompt parsing, validation (no DOM)
 ├── params.test.mjs # Node tests for params.js
+├── server.mjs      # Static server + Groq proxy (no dependencies)
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -76,6 +85,7 @@ node params.test.mjs
 ## Tech Stack
 
 - HTML / CSS / JavaScript
+- Node.js (static server + Groq proxy, no dependencies)
 - [Three.js](https://threejs.org/) (CDN)
 - [Groq API](https://groq.com/) (optional)
 
@@ -84,7 +94,7 @@ node params.test.mjs
 - [x] Better prompt parsing and validation
 - [x] Multiple massing blocks
 - [x] Export model/screenshot
-- [ ] Backend proxy for API calls
+- [x] Backend proxy for API calls
 - [x] Save/load presets
 
 ## License

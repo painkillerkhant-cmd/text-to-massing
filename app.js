@@ -4,7 +4,6 @@ import { DEFAULTS, clamp, toNum, normalizeColor, parsePromptLocal, validateParam
 
 const el = (id) => document.getElementById(id);
 const promptEl = el('prompt');
-const keyEl = el('groqKey');
 const modelEl = el('model');
 const statusEl = el('status');
 const viewer = el('viewer');
@@ -56,7 +55,7 @@ function writeParams(p) {
   fields.color.value = p.color;
 }
 
-async function parsePromptWithGroq(text, apiKey, model) {
+async function parsePromptWithGroq(text, model) {
   const system = `You extract building massing parameters from text. Return ONLY valid JSON with keys: width, depth, height, floors, shape, color. width/depth/height are meters (numbers). floors is integer. shape is "box" or "cylinder". color is hex like "#8ecae6". Use reasonable defaults when missing.`;
   const body = {
     model,
@@ -68,12 +67,10 @@ async function parsePromptWithGroq(text, apiKey, model) {
     response_format: { type: 'json_object' }
   };
 
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  // the API key lives on the server (see server.mjs), never in the browser
+  const res = await fetch('/api/groq', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
 
@@ -264,26 +261,20 @@ async function handleGenerate() {
     return;
   }
 
-  const key = keyEl.value.trim();
   const model = modelEl.value;
-  setStatus(key ? 'Extracting parameters with Groq...' : 'Parsing prompt locally...');
+  setStatus('Extracting parameters with Groq...');
   el('generateBtn').disabled = true;
 
   try {
     let params;
     let source;
-    if (key) {
-      try {
-        params = await parsePromptWithGroq(text, key, model);
-        source = `Groq (${model})`;
-      } catch (err) {
-        console.warn('Groq failed, falling back to local parser:', err);
-        params = parsePromptLocal(text);
-        source = 'local fallback (Groq request failed)';
-      }
-    } else {
+    try {
+      params = await parsePromptWithGroq(text, model);
+      source = `Groq (${model})`;
+    } catch (err) {
+      console.warn('Groq failed, falling back to local parser:', err);
       params = parsePromptLocal(text);
-      source = 'local parser';
+      source = 'local fallback (Groq request failed)';
     }
     blocks[selectedBlock] = params;
     writeParams(params);

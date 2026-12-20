@@ -36,16 +36,12 @@
         <textarea id="prompt" rows="5" placeholder="e.g. A modern 10-floor office tower, 28m wide, 20m deep, light blue glass"></textarea>
 
         <div class="row">
-          <div class="field">
-            <label class="label" for="groqKey">Groq API key (optional)</label>
-            <input id="groqKey" type="password" placeholder="gsk_..." autocomplete="off" />
-          </div>
           <div class="field small">
-            <label class="label" for="model">Model</label>
+            <label class="label" for="model">Groq model (used when the server has a key)</label>
             <select id="model">
-              <option value="llama-3.1-8b-instant">llama-3.1-8b-instant</option>
-              <option value="llama-3.3-70b-versatile">llama-3.3-70b-versatile</option>
-              <option value="gemma2-9b-it">gemma2-9b-it</option>
+              <option value="openai/gpt-oss-20b">openai/gpt-oss-20b</option>
+              <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
+              <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b</option>
             </select>
           </div>
         </div>
@@ -108,7 +104,7 @@
 
     <footer class="footer">
       <span>Built with Three.js. Groq is optional.</span>
-      <span class="muted">Do not commit API keys.</span>
+      <span class="muted">API key stays on the server.</span>
     </footer>
 
     <script type="module" src="./app.js"></script>
