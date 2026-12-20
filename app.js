@@ -18,6 +18,19 @@ const fields = {
   color: el('color'),
 };
 
+const blockSelect = el('blockSelect');
+let blocks = [{ ...DEFAULTS }];
+let selectedBlock = 0;
+
+function currentBlock() { return blocks[selectedBlock]; }
+
+function syncBlockSelect() {
+  blockSelect.innerHTML = blocks.map((b, i) =>
+    `<option value="${i}">Block ${i + 1} · ${Math.round(b.width)}×${Math.round(b.depth)}m · ${Math.round(b.height)}m · ${Math.round(b.floors)}F</option>`
+  ).join('');
+  blockSelect.value = String(selectedBlock);
+}
+
 function setStatus(msg, kind = '') {
   statusEl.textContent = msg;
   statusEl.className = 'status' + (kind ? ' ' + kind : '');
@@ -126,7 +139,7 @@ function initScene() {
   resize();
   window.addEventListener('resize', resize);
   animate();
-  renderMassing(DEFAULTS);
+  renderBlocks();
 }
 
 function resize() {
@@ -150,8 +163,7 @@ function clearMassing() {
   }
 }
 
-function renderMassing(params) {
-  clearMassing();
+function addBlockMesh(params, baseY) {
   const p = { ...params };
   p.color = normalizeColor(p.color, DEFAULTS.color);
   const color = new THREE.Color(p.color);
@@ -173,7 +185,7 @@ function renderMassing(params) {
     clearcoat: 0.2,
   });
   const mesh = new THREE.Mesh(geom, mat);
-  mesh.position.y = p.height / 2;
+  mesh.position.y = baseY + p.height / 2;
   massingGroup.add(mesh);
 
   const edges = new THREE.EdgesGeometry(geom);
@@ -186,7 +198,7 @@ function renderMassing(params) {
   const floorStep = p.height / floorCount;
   const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 });
   for (let i = 1; i < floorCount; i++) {
-    const y = i * floorStep;
+    const y = baseY + i * floorStep;
     if (p.shape === 'cylinder') {
       const r = Math.max(1, Math.min(p.width, p.depth) / 2) + 0.02;
       const curve = new THREE.EllipseCurve(0, 0, r, r, 0, Math.PI * 2);
@@ -205,11 +217,30 @@ function renderMassing(params) {
       massingGroup.add(loop);
     }
   }
+}
 
-  // frame camera target
-  const maxDim = Math.max(p.width, p.depth, p.height);
-  controls.target.set(0, p.height * 0.45, 0);
-  camera.position.set(maxDim * 1.4, Math.max(25, p.height * 0.9), maxDim * 1.4);
+function renderBlocks() {
+  clearMassing();
+  let baseY = 0;
+  let maxW = 0, maxD = 0;
+  for (const b of blocks) {
+    addBlockMesh(b, baseY);
+    baseY += b.height;
+    maxW = Math.max(maxW, b.width);
+    maxD = Math.max(maxD, b.depth);
+  }
+
+  // frame camera on the whole stack
+  const totalH = Math.max(baseY, 1);
+  const maxDim = Math.max(maxW, maxD, totalH);
+  controls.target.set(0, totalH * 0.45, 0);
+  camera.position.set(maxDim * 1.15, Math.max(25, totalH * 0.8), maxDim * 1.15);
+  if (scene.fog) {
+    // keep the fog subtle at any building size
+    const dist = camera.position.distanceTo(controls.target);
+    scene.fog.near = dist * 0.9;
+    scene.fog.far = dist * 3.5;
+  }
   controls.update();
 }
 
@@ -248,8 +279,10 @@ async function handleGenerate() {
       params = parsePromptLocal(text);
       source = 'local parser';
     }
+    blocks[selectedBlock] = params;
     writeParams(params);
-    renderMassing(params);
+    syncBlockSelect();
+    renderBlocks();
     const warnings = validateParams(params);
     if (warnings.length) setStatus(`Massing generated using ${source}. Warnings: ${warnings.join(' ')}`, 'warn');
     else setStatus(`Massing generated using ${source}.`, 'ok');
@@ -264,21 +297,50 @@ async function handleGenerate() {
 function handleApply() {
   const params = readParams();
   writeParams(params); // reflect clamping in the inputs
-  renderMassing(params);
+  blocks[selectedBlock] = params;
+  syncBlockSelect();
+  renderBlocks();
   const warnings = validateParams(params);
   if (warnings.length) setStatus(`Parameters applied. Warnings: ${warnings.join(' ')}`, 'warn');
   else setStatus('Parameters applied.', 'ok');
 }
 
+function handleBlockSelect() {
+  selectedBlock = Number(blockSelect.value) || 0;
+  writeParams(currentBlock());
+  setStatus(`Editing block ${selectedBlock + 1} of ${blocks.length}.`);
+}
+
+function handleAddBlock() {
+  blocks.push({ ...currentBlock() });
+  selectedBlock = blocks.length - 1;
+  writeParams(currentBlock());
+  syncBlockSelect();
+  renderBlocks();
+  setStatus(`Block ${selectedBlock + 1} added (stacked on top).`);
+}
+
+function handleRemoveBlock() {
+  if (blocks.length === 1) {
+    setStatus('At least one block is required.', 'warn');
+    return;
+  }
+  blocks.splice(selectedBlock, 1);
+  selectedBlock = Math.min(selectedBlock, blocks.length - 1);
+  writeParams(currentBlock());
+  syncBlockSelect();
+  renderBlocks();
+  setStatus(`Block removed. Editing block ${selectedBlock + 1} of ${blocks.length}.`);
+}
+
 function loadExample() {
   promptEl.value = 'A modern 10-floor office tower, 28m wide, 20m deep, light blue glass.';
-  writeParams(DEFAULTS);
+  writeParams(currentBlock());
   setStatus('Example loaded. Click "Generate massing".');
 }
 
 function resetView() {
-  const p = readParams();
-  renderMassing(p);
+  renderBlocks();
   setStatus('View reset.');
 }
 
@@ -286,6 +348,10 @@ el('generateBtn').addEventListener('click', handleGenerate);
 el('applyBtn').addEventListener('click', handleApply);
 el('exampleBtn').addEventListener('click', loadExample);
 el('resetBtn').addEventListener('click', resetView);
+blockSelect.addEventListener('change', handleBlockSelect);
+el('addBlockBtn').addEventListener('click', handleAddBlock);
+el('removeBlockBtn').addEventListener('click', handleRemoveBlock);
 
 initScene();
 loadExample();
+syncBlockSelect();

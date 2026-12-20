@@ -73,6 +73,9 @@ textarea:focus, input:focus, select:focus { outline: 2px solid rgba(125,211,252,
 .params { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--panel-border); }
 .params-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
 .params-head h2 { margin: 0; font-size: 16px; }
+.blocks-bar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.blocks-bar select { flex: 1 1 220px; min-width: 0; }
+.blocks-bar .btn { padding: 10px 12px; }
 .hint { font-size: 12px; color: var(--muted); }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
