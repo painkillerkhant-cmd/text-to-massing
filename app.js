@@ -29,6 +29,7 @@ function syncBlockSelect() {
     `<option value="${i}">Block ${i + 1} · ${Math.round(b.width)}×${Math.round(b.depth)}m · ${Math.round(b.height)}m · ${Math.round(b.floors)}F</option>`
   ).join('');
   blockSelect.value = String(selectedBlock);
+  el('removeBlockBtn').disabled = blocks.length === 1;
 }
 
 function setStatus(msg, kind = '') {
@@ -56,6 +57,25 @@ function writeParams(p) {
   fields.color.value = p.color;
 }
 
+function sanitizeBlock(b) {
+  return {
+    width: clamp(toNum(b.width, DEFAULTS.width), 1, 500),
+    depth: clamp(toNum(b.depth, DEFAULTS.depth), 1, 500),
+    height: clamp(toNum(b.height, DEFAULTS.height), 1, 1000),
+    floors: Math.round(clamp(toNum(b.floors, DEFAULTS.floors), 1, 300)),
+    shape: b.shape === 'cylinder' ? 'cylinder' : 'box',
+    color: normalizeColor(b.color, DEFAULTS.color),
+  };
+}
+
+function extractJSON(text) {
+  const cleaned = String(text).replace(/```(?:json)?/gi, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end <= start) throw new Error('No JSON object in Groq response');
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
 async function parsePromptWithGroq(text, model) {
   const system = `You extract building massing parameters from text. Return ONLY valid JSON with keys: width, depth, height, floors, shape, color. width/depth/height are meters (numbers). floors is integer. shape is "box" or "cylinder". color is hex like "#8ecae6". Use reasonable defaults when missing.`;
   const body = {
@@ -69,11 +89,21 @@ async function parsePromptWithGroq(text, model) {
   };
 
   // the API key lives on the server (see server.mjs), never in the browser
-  const res = await fetch('/api/groq', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  let res;
+  try {
+    res = await fetch('/api/groq', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+  } catch (err) {
+    throw new Error(err.name === 'AbortError' ? 'Groq request timed out' : `Groq request failed: ${err.message}`);
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
@@ -81,7 +111,7 @@ async function parsePromptWithGroq(text, model) {
   }
   const data = await res.json();
   const content = data?.choices?.[0]?.message?.content || '{}';
-  const obj = JSON.parse(content);
+  const obj = extractJSON(content);
   return {
     width: clamp(toNum(obj.width, DEFAULTS.width), 1, 500),
     depth: clamp(toNum(obj.depth, DEFAULTS.depth), 1, 500),
@@ -183,7 +213,8 @@ function addBlockMesh(params, baseY) {
     clearcoat: 0.2,
   });
   const mesh = new THREE.Mesh(geom, mat);
-  mesh.position.y = baseY + p.height / 2;
+  // tiny overlap hides the coplanar face between stacked blocks (z-fighting)
+  mesh.position.y = baseY + p.height / 2 - (baseY > 0 ? 0.01 : 0);
   massingGroup.add(mesh);
 
   const edges = new THREE.EdgesGeometry(geom);
@@ -348,29 +379,40 @@ function loadPresetsFromStorage() {
 }
 
 function persistPresets() {
-  localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+  try {
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function syncPresetSelect() {
   presetSelect.replaceChildren(...(presets.length
     ? presets.map((p, i) => new Option(p.name, String(i)))
     : [new Option('No presets', '')]));
+  el('loadPresetBtn').disabled = presets.length === 0;
+  el('deletePresetBtn').disabled = presets.length === 0;
 }
 
 function handleSavePreset() {
   const name = presetName.value.trim() || `Preset ${presets.length + 1}`;
   presets.push({ name, blocks: blocks.map(b => ({ ...b })) });
-  persistPresets();
   syncPresetSelect();
   presetSelect.value = String(presets.length - 1);
   presetName.value = '';
-  setStatus(`Preset "${name}" saved (${blocks.length} block${blocks.length > 1 ? 's' : ''}).`);
+  if (persistPresets()) setStatus(`Preset "${name}" saved (${blocks.length} block${blocks.length > 1 ? 's' : ''}).`);
+  else setStatus(`Preset "${name}" kept for this session only (browser storage unavailable).`, 'warn');
 }
 
 function handleLoadPreset() {
   const preset = presets[Number(presetSelect.value)];
   if (!preset) { setStatus('No preset selected.', 'warn'); return; }
-  blocks = preset.blocks.map(b => ({ ...DEFAULTS, ...b }));
+  if (!Array.isArray(preset.blocks) || preset.blocks.length === 0) {
+    setStatus('Preset is empty or invalid.', 'warn');
+    return;
+  }
+  blocks = preset.blocks.map(sanitizeBlock);
   selectedBlock = 0;
   writeParams(currentBlock());
   syncBlockSelect();
@@ -383,9 +425,9 @@ function handleDeletePreset() {
   const preset = presets[i];
   if (!preset) { setStatus('No preset selected.', 'warn'); return; }
   presets.splice(i, 1);
-  persistPresets();
   syncPresetSelect();
-  setStatus(`Preset "${preset.name}" deleted.`);
+  if (persistPresets()) setStatus(`Preset "${preset.name}" deleted.`);
+  else setStatus(`Preset "${preset.name}" removed for this session only (browser storage unavailable).`, 'warn');
 }
 
 function loadExample() {
@@ -428,6 +470,13 @@ el('removeBlockBtn').addEventListener('click', handleRemoveBlock);
 el('savePresetBtn').addEventListener('click', handleSavePreset);
 el('loadPresetBtn').addEventListener('click', handleLoadPreset);
 el('deletePresetBtn').addEventListener('click', handleDeletePreset);
+
+promptEl.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    handleGenerate();
+  }
+});
 
 initScene();
 loadExample();
