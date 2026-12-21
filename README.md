@@ -22,7 +22,7 @@ Turn a building idea into massing parameters and an interactive Three.js preview
 - **Reorder blocks**: Move blocks up or down in the stack.
 - **Share links & auto-save**: The current setup is auto-saved in your browser, and Share link copies a URL that restores it exactly.
 - **PNG export**: Save the 3D preview as an image.
-- **GLB export**: Download the massing as a binary glTF model.
+- **GLB/OBJ export**: Download the massing as a binary glTF or Wavefront OBJ model.
 - **Presets**: Save and load whole parameter sets in your browser (localStorage).
 - **Validation warnings**: Flags implausible combinations, e.g. floor heights below 2.4m.
 - **3D preview**: Interactive orbit/zoom model rendered with Three.js.

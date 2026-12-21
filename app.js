@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
 import { DEFAULTS, clamp, toNum, normalizeColor, parsePromptLocal, validateParams } from './params.js';
 
 const el = (id) => document.getElementById(id);
@@ -545,6 +546,12 @@ async function handleExportModel() {
   }
 }
 
+function handleExportOBJ() {
+  const obj = new OBJExporter().parse(massingGroup);
+  downloadBlob(new Blob([obj], { type: 'text/plain' }), 'massing.obj');
+  setStatus('3D model exported as massing.obj.');
+}
+
 el('generateBtn').addEventListener('click', handleGenerate);
 el('applyBtn').addEventListener('click', handleApply);
 el('exampleBtn').addEventListener('click', loadExample);
@@ -557,6 +564,7 @@ el('moveUpBtn').addEventListener('click', () => handleMoveBlock(-1));
 el('moveDownBtn').addEventListener('click', () => handleMoveBlock(1));
 el('shareBtn').addEventListener('click', handleShare);
 el('exportModelBtn').addEventListener('click', handleExportModel);
+el('exportObjBtn').addEventListener('click', handleExportOBJ);
 el('savePresetBtn').addEventListener('click', handleSavePreset);
 el('loadPresetBtn').addEventListener('click', handleLoadPreset);
 el('deletePresetBtn').addEventListener('click', handleDeletePreset);
